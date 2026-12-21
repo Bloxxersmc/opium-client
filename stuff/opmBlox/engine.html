@@ -31,6 +31,9 @@ html,body{height:100%;margin:0;background:#000;color:#e8eaed;font:14px/1.4 syste
 #opm-fs:active svg{transform:scale(.92)}
 #opm-fs .out,:root:fullscreen #opm-fs .in{display:none}
 :root:fullscreen #opm-fs .out{display:block}
+#loading-overlay.join-failed { display: grid; }
+.join-failed #opm-bar, .join-failed #opm-stage { display: none; }
+#join-diagnostic { color: #cbc5ff; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -41,6 +44,7 @@ html,body{height:100%;margin:0;background:#000;color:#e8eaed;font:14px/1.4 syste
 <p id="status">Starting...</p>
 <div id="opm-bar"><i id="opm-bar-fill"></i></div>
 <p id="opm-stage">booting</p>
+<p id="join-diagnostic" role="status" hidden></p>
 </section></div>
 <div id="opm-auth-root"></div>
 <pre id="opm-log"></pre>
@@ -54,6 +58,30 @@ html,body{height:100%;margin:0;background:#000;color:#e8eaed;font:14px/1.4 syste
 <button id="loading-cancel" type="button"></button></div>
 <script>
 (() => {
+  const status = document.getElementById("status");
+  const overlay = document.getElementById("loading-overlay");
+  const diagnostic = document.getElementById("join-diagnostic");
+
+  function updateJoinStatus() {
+    const failed = /error code\s*:\s*279\b/i.test(status.textContent);
+    overlay.classList.toggle("join-failed", failed);
+    diagnostic.hidden = !failed;
+    if (!failed) return;
+
+    // Only display known event categories. Raw log entries can contain session data.
+    const log = window.__opmLog || [];
+    const transportFailed = log.some(line => /transport failed, direct:/i.test(line));
+    const requestFailed = log.some(line => /\[net\] .* via wisp, [1-9]\d* failed/.test(line));
+    let detail = "No connection failure details were recorded.";
+    if (transportFailed) detail = "The engine recorded a transport failure.";
+    else if (requestFailed) detail = "The engine recorded failed network requests.";
+    diagnostic.textContent = "Join failed. " + detail;
+  }
+
+  new MutationObserver(updateJoinStatus).observe(status, {
+    childList: true, characterData: true, subtree: true
+  });
+
   let cfg = null;
   try { cfg = JSON.parse(decodeURIComponent(escape(atob(location.search.slice(1).split("&")[0].split("").reverse().join(""))))); } catch (e) {}
   if (!cfg || !cfg.a) try { cfg = JSON.parse(localStorage.getItem("OPMBLX.L")); } catch (e) {}
