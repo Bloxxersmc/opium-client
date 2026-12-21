@@ -76,6 +76,12 @@ html,body{height:100%;margin:0;background:#000;color:#e8eaed;font:14px/1.4 syste
       if (line.includes("[fail] no server a browser can reach was found")) {
         return "The engine found no browser-compatible game server.";
       }
+      if (line.includes("transport interrupted after ready")) {
+        return "The connection opened, then dropped during the join.";
+      }
+      if (line.includes("transport closed by peer")) {
+        return "The remote connection closed during the join.";
+      }
       if (line.includes("transport failed, direct:")) {
         return "The engine recorded a transport failure.";
       }
