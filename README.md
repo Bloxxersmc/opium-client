@@ -6,6 +6,3 @@ This is not a recovered backend. The client uses the original remote Wisp server
 
 ## Run locally
 Run `node serve.js`, then open http://127.0.0.1:8765. Node.js is required.
-
-## Assets
-The public asset bundle was retrieved from https://github.com/lightspeedsystems-inc/storage. The local loader and service worker were adjusted to serve assets from this copy.
