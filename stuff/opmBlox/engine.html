@@ -63,9 +63,16 @@ html,body{height:100%;margin:0;background:#000;color:#e8eaed;font:14px/1.4 syste
   const diagnostic = document.getElementById("join-diagnostic");
 
   function joinDetail(log) {
-    // Keep raw log entries private. A retry can supersede an earlier failure.
+    // A failed retry still logs the original address. Treat it as context only.
+    let addressSeen = false;
     for (let index = log.length - 1; index >= 0; index--) {
       const line = log[index];
+      if (line.includes("[join] experience:") || line.includes("[join] in game after")) break;
+      if (line.includes("[join] game server ")) {
+        if (addressSeen) break;
+        addressSeen = true;
+        continue;
+      }
       if (line.includes("[fail] no server a browser can reach was found")) {
         return "The engine found no browser-compatible game server.";
       }
@@ -78,10 +85,8 @@ html,body{height:100%;margin:0;background:#000;color:#e8eaed;font:14px/1.4 syste
       if (line.includes("[join] this server cannot be reached from a browser")) {
         return "The engine reported an incompatible game server.";
       }
-      if (line.includes("[join] game server ")) {
-        return "The engine received a game server address. The connection failed afterward.";
-      }
     }
+    if (addressSeen) return "The engine received a server address but logged no specific cause.";
     if (log.some(line => /\[net\] .* via wisp, [1-9]\d* failed/.test(line))) {
       return "The engine recorded failed network requests.";
     }
