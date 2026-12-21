@@ -62,20 +62,47 @@ html,body{height:100%;margin:0;background:#000;color:#e8eaed;font:14px/1.4 syste
   const overlay = document.getElementById("loading-overlay");
   const diagnostic = document.getElementById("join-diagnostic");
 
+  function joinDetail(log) {
+    // Keep raw log entries private. A retry can supersede an earlier failure.
+    for (let index = log.length - 1; index >= 0; index--) {
+      const line = log[index];
+      if (line.includes("[fail] no server a browser can reach was found")) {
+        return "The engine found no browser-compatible game server.";
+      }
+      if (line.includes("transport failed, direct:")) {
+        return "The engine recorded a transport failure.";
+      }
+      if (line.includes("[join] reachable server on retry")) {
+        return "The engine found a compatible server on retry, but the join failed.";
+      }
+      if (line.includes("[join] this server cannot be reached from a browser")) {
+        return "The engine reported an incompatible game server.";
+      }
+      if (line.includes("[join] game server ")) {
+        return "The engine received a game server address. The connection failed afterward.";
+      }
+    }
+    if (log.some(line => /\[net\] .* via wisp, [1-9]\d* failed/.test(line))) {
+      return "The engine recorded failed network requests.";
+    }
+    return "The engine log does not identify the cause.";
+  }
+
+  let refreshTimer;
   function updateJoinStatus() {
+    clearTimeout(refreshTimer);
     const failed = /error code\s*:\s*279\b/i.test(status.textContent);
     overlay.classList.toggle("join-failed", failed);
     diagnostic.hidden = !failed;
     if (!failed) return;
 
-    // Only display known event categories. Raw log entries can contain session data.
-    const log = window.__opmLog || [];
-    const transportFailed = log.some(line => /transport failed, direct:/i.test(line));
-    const requestFailed = log.some(line => /\[net\] .* via wisp, [1-9]\d* failed/.test(line));
-    let detail = "No connection failure details were recorded.";
-    if (transportFailed) detail = "The engine recorded a transport failure.";
-    else if (requestFailed) detail = "The engine recorded failed network requests.";
-    diagnostic.textContent = "Join failed. " + detail;
+    // The engine queues network messages after updating the status text.
+    function showDetail() {
+      const message = "Join failed. " + joinDetail(window.__opmLog || []);
+      if (diagnostic.textContent !== message) diagnostic.textContent = message;
+    }
+    showDetail();
+    refreshTimer = setTimeout(showDetail, 1000);
   }
 
   new MutationObserver(updateJoinStatus).observe(status, {
